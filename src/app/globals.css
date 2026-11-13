@@ -378,6 +378,86 @@ button, input, textarea, select { font: inherit; color: inherit; }
   100% { opacity: 1; transform: rotate(-7deg) scale(1); }
 }
 
+/* ── plate: the one photographic moment ─────────────────────── */
+.plate {
+  border-bottom: 1px solid var(--rule-2);
+  padding-bottom: clamp(1.6rem, 3vw, 2.4rem);
+}
+
+.plate-frame { overflow: hidden; }
+
+.plate-frame img {
+  display: block;
+  width: 100%;
+  height: clamp(220px, 34vw, 420px);
+  object-fit: cover;
+  object-position: 50% 55%;
+  filter: saturate(0.92) contrast(1.03);
+}
+
+.plate-caption {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: clamp(1rem, 3vw, 2.5rem);
+  align-items: end;
+  padding-top: clamp(1rem, 2vw, 1.5rem);
+}
+
+.plate-note {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--ink-3);
+  max-width: 30ch;
+}
+
+@media (max-width: 760px) {
+  .plate-caption { grid-template-columns: 1fr; align-items: start; }
+}
+
+/* ── scroll motion ─────────────────────────────────────────────
+   Additive only: nothing below is hidden until `.is-seen` is added
+   by ScrollMotion, so a blocked observer leaves the page intact. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion="settle"].is-seen img {
+    animation: m-settle 1100ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  }
+  [data-motion="rise"].is-seen {
+    animation: m-rise 460ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .timeline[data-motion] {
+    position: relative;
+  }
+  .timeline[data-motion]::before {
+    content: "";
+    position: absolute;
+    left: -1px;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--seal);
+    transform: scaleY(0);
+    transform-origin: top;
+  }
+  .timeline[data-motion].is-seen::before {
+    animation: m-draw 1200ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
+  }
+}
+
+@keyframes m-settle {
+  from { transform: scale(1.05); }
+  to { transform: none; }
+}
+
+@keyframes m-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes m-draw {
+  to { transform: scaleY(1); }
+}
+
 /* ── buttons ───────────────────────────────────────────────── */
 .btn {
   display: inline-flex;

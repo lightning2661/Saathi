@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Instrument_Sans, Libre_Caslon_Display } from 'next/font/google';
+import { ScrollMotion } from '@/components/ScrollMotion';
 import './globals.css';
 
 const display = Libre_Caslon_Display({
@@ -51,6 +52,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${display.variable} ${text.variable}`}>
       <body>
+        <ScrollMotion />
         <a className="sr-only" href="#main">
           Skip to content
         </a>

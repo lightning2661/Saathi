@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import { corpus } from '@/lib/data';
 import { FAQ } from '@/lib/faq';
 import { Reveal } from '@/components/Reveal';
@@ -100,6 +101,28 @@ export default async function HomePage() {
         </div>
       </section>
 
+      <section className="plate" aria-labelledby="plate-caption">
+        <div className="wide plate-frame" data-motion="settle">
+          <Image
+            src="/images/platform.jpg"
+            alt="An empty railway platform at night under sodium lamps, the tracks running past"
+            width={1392}
+            height={752}
+            sizes="(max-width: 900px) 100vw, 1340px"
+            priority
+          />
+        </div>
+        <div className="shell plate-caption">
+          <p className="quote-block" id="plate-caption">
+            Seventeen, and left on a platform with a bag and no documents. Everything here is built
+            for the hour after that.
+          </p>
+          <p className="plate-note">
+            Meera is a composite of documented patterns, not a real person. The platform is.
+          </p>
+        </div>
+      </section>
+
       <section className="section">
         <div className="shell">
           <Reveal>
@@ -197,7 +220,7 @@ export default async function HomePage() {
             </p>
           </Reveal>
           <Reveal delay={60}>
-            <ul className="timeline">
+            <ul className="timeline" data-motion="draw">
               {TIMELINE.map((t) => (
                 <li key={t.year + t.title}>
                   <time>{t.year}</time>
