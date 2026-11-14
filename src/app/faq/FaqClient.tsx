@@ -74,7 +74,7 @@ export function FaqClient({ items }: { items: FaqItem[] }) {
                     </a>
                     {f.section && (
                       <a className="cite" href={`/laws?q=${encodeURIComponent(f.section!)}`}>
-                        {f.section} · law library
+                        See {f.section} in the law library
                       </a>
                     )}
                   </div>

@@ -22,7 +22,9 @@ export default async function RightsPage() {
   return (
     <div className="shell">
       <header className="page-head">
-        <div className="docket">{topics.length} situations · English, हिंदी, தமிழ்</div>
+        <div className="docket">
+          {topics.length} situations, written in English, हिंदी and தமிழ்.
+        </div>
         <h1>Your rights, by situation.</h1>
         <p>
           You do not have to describe anything to read this. Each page gives the plain-language

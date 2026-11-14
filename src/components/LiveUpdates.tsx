@@ -128,7 +128,7 @@ export function LiveUpdates({
           {data.runs[0] && (
             <div className="live-row" key={data.runs[0].id} style={{ paddingTop: 0 }}>
               <span className="n live-fresh">
-                last run · {LABEL[data.runs[0].source] ?? data.runs[0].source} ·{' '}
+                Last run: {LABEL[data.runs[0].source] ?? data.runs[0].source},{' '}
                 {data.runs[0].fetched} records
               </span>
             </div>

@@ -18,6 +18,18 @@ const LEVEL: Record<number, { label: string; fill: string }> = {
   3: { label: 'urgent', fill: '100%' },
 };
 
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+/** ISO date to prose, so citations read like a sentence rather than a code. */
+const pretty = (iso: string): string => {
+  const [y, m, d] = iso.split('-').map(Number);
+  if (!y || !m || !d || !MONTHS[m - 1]) return iso;
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+};
+
 const MODE_LABEL: Record<Answer['mode'], string> = {
   grounded: 'cited law',
   general: 'no citation — guidance only',
@@ -126,7 +138,8 @@ export function AnswerView({ answer, onRate, rated }: Props) {
                   href={`/laws/${c.provisionId}`}
                   title={`${c.act}, ${sectionLabel(c.section)} — checked ${c.verifiedOn}`}
                 >
-                  {sectionLabel(c.section)} · {actShort(c.act)} · {c.verifiedOn}
+                  {sectionLabel(c.section)}, {actShort(c.act)}
+                  <span className="when">{pretty(c.verifiedOn)}</span>
                 </a>
               ))}
             </div>
@@ -141,7 +154,7 @@ export function AnswerView({ answer, onRate, rated }: Props) {
                     : point.citations[0].quote}
                 </blockquote>
                 <p className="model-note" style={{ marginTop: '0.5rem' }}>
-                  {point.citations[0].heading} · {point.citations[0].act}
+                  {point.citations[0].heading}. {point.citations[0].act}.
                 </p>
               </details>
             )}
@@ -225,8 +238,10 @@ export function AnswerView({ answer, onRate, rated }: Props) {
         </div>
 
         <p className="model-note" style={{ marginTop: '0.85rem' }}>
-          corpus {answer.corpusAsOn} · {answer.model.provider} · {MODE_LABEL[answer.mode]} · dropped{' '}
-          {answer.model.droppedCitations} citation(s) · {answer.model.note}
+          {answer.model.note} Corpus as on {pretty(answer.corpusAsOn)}; {MODE_LABEL[answer.mode]}.
+          {answer.model.droppedCitations > 0
+            ? ` ${answer.model.droppedCitations} citation(s) were dropped before you saw this.`
+            : ''}
         </p>
 
         {answer.model.rejectedClaims.length > 0 && (

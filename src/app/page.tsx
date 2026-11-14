@@ -52,18 +52,29 @@ export default async function HomePage() {
                 Read the law first
               </a>
             </div>
-            <p className="fineprint">
-              {stats?.provisions ?? 0} provisions · {stats?.acts ?? 0} acts ·{' '}
-              {stats?.topics ?? 0} situations
-              <br />
-              checked against India Code · English, हिंदी, தமிழ் · corpus 12 Nov 2026
-            </p>
+            <dl className="hero-meta">
+              <div>
+                <dt>In the corpus</dt>
+                <dd>
+                  {stats?.provisions ?? 0} provisions, {stats?.acts ?? 0} acts,{' '}
+                  {stats?.topics ?? 0} situations
+                </dd>
+              </div>
+              <div>
+                <dt>Last checked</dt>
+                <dd>India Code, 12 November 2026</dd>
+              </div>
+              <div>
+                <dt>Languages</dt>
+                <dd>English, हिंदी, தமிழ்</dd>
+              </div>
+            </dl>
           </div>
 
           <figure className="sheet">
             <div className="sheet-head">
-              <span>case note · specimen</span>
-              <span>not stored</span>
+              <span>Specimen answer</span>
+              <span>nothing is stored</span>
             </div>
             <p className="sheet-quote">
               “My family threw me out because I&apos;m trans. I&apos;m 16 and I&apos;m at a railway
@@ -87,7 +98,9 @@ export default async function HomePage() {
               </div>
               <div className="sheet-row">
                 <dt>source</dt>
-                <dd className="model-note">s.12 · TPA 2019 · checked 04 Jun 2026</dd>
+                <dd className="model-note">
+                  Section 12, Transgender Persons Act. Checked 4 June 2026.
+                </dd>
               </div>
             </dl>
             <div className="stamp" aria-hidden="true">

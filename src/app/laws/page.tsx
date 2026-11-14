@@ -22,7 +22,7 @@ export default async function LawsPage({
   return (
     <div className="shell">
       <header className="page-head">
-        <div className="docket">no model writes this page · {provisions.length} rows shown</div>
+        <div className="docket">No model writes this page. {provisions.length} rows shown.</div>
         <h1>Law library</h1>
         <p>
           This is the whole citational surface of Saathi. If a provision is not here, Saathi will not
