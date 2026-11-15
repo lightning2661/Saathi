@@ -52,10 +52,10 @@ export default async function HelplinesPage() {
             <p style={{ fontSize: '0.9rem', color: 'var(--ink-2)' }}>{h.what}</p>
             <div className="chips" style={{ marginTop: '0.4rem' }}>
               <span className="badge">{h.hours}</span>
-              <span className="badge">{h.langs.split(',').slice(0, 3).join(' · ')}</span>
+              <span className="badge">{h.langs.split(',').slice(0, 3).join(', ')}</span>
             </div>
             <p className="model-note" style={{ marginTop: '0.7rem', marginBottom: 0 }}>
-              checked {h.verified_on} ·{' '}
+              Checked {h.verified_on}.{' '}
               <a href={h.source_url} target="_blank" rel="noreferrer">
                 source
               </a>

@@ -1,8 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { AnswerView } from '@/components/AnswerView';
 import type { Answer, Lang } from '@/lib/types';
+
+const MAX = 2000;
 
 const EXAMPLES: { lang: Lang; label: string; text: string }[] = [
   {
@@ -44,31 +46,41 @@ const EXAMPLES: { lang: Lang; label: string; text: string }[] = [
 
 const T = {
   placeholder: {
-    en: 'Describe what is happening, in your own words. English, हिंदी or தமிழ். Age, place and who is involved help, but give only what you want to.',
-    hi: 'जो हुआ है वह अपने शब्दों में लिखें। अंग्रेज़ी, हिंदी या तमिल। उम्र, जगह और कौन शामिल है — यह मदद करता है, पर जितना कहना चाहें उतना ही लिखें।',
-    ta: 'நடப்பதை உங்கள் சொற்களில் எழுதுங்கள். ஆங்கிலம், हिंदी அல்லது தமிழ். வயது, இடம், யார் ஈடுபட்டுள்ளனர் என்பது உதவும்; ஆனால் விருப்பமானதை மட்டும் சொல்லுங்கள்.',
+    en: 'What is happening? Age, city and who is involved help. Give only what you want to.',
+    hi: 'क्या हो रहा है? उम्र, शहर और कौन शामिल है — इससे मदद मिलती है। जितना कहना चाहें उतना ही लिखें।',
+    ta: 'என்ன நடக்கிறது? வயது, ஊர், யார் ஈடுபட்டுள்ளனர் என்பது உதவும். விருப்பமானதை மட்டும் சொல்லுங்கள்.',
   },
   send: { en: 'Get my answer', hi: 'उत्तर पाएं', ta: 'பதில் பெறுங்கள்' },
-  working: { en: 'Reading your situation…', hi: 'आपकी स्थिति पढ़ रहे हैं…', ta: 'உங்கள் நிலையைப் படிக்கிறது…' },
+  working: {
+    en: 'Reading for danger first, then matching the law.',
+    hi: 'पहले खतरा देख रहे हैं, फिर कानून मिला रहे हैं।',
+    ta: 'முதலில் ஆபத்தைப் பார்க்கிறது; பிறகு சட்டத்தைப் பொருத்துகிறது.',
+  },
   consent: {
-    en: 'Let a language model help write the answer. Your text leaves this device for that, with phone numbers, emails and ID numbers masked. Leave unchecked to stay fully offline.',
-    hi: 'भाषा मॉडल को उत्तर लिखने दें। इसके लिए आपका पाठ डिवाइस से बाहर जाएगा, फोन नंबर, ईमेल और आईडी नंबर छिपाकर। पूरी तरह ऑफलाइन रहने के लिए अनचेक छोड़ें।',
-    ta: 'பதிலை எழுத மொழி மாதிரியை அனுமதிக்கவும். அதற்காக உங்கள் உரை சாதனத்தை விட்டு வெளியேறும்; தொலைபேசி எண், மின்னஞ்சல், அடையாள எண்கள் மறைக்கப்படும். முழுமையாக ஆஃப்லைனில் இருக்க காலியாக விடுங்கள்.',
-  },
-  error: {
-    en: 'Something went wrong. If you are in danger, call 112 now. Otherwise try again.',
-    hi: 'कुछ गलत हुआ। खतरे में हैं तो अभी 112 पर कॉल करें। वरना फिर कोशिश करें।',
-    ta: 'ஏதோ தவறு நடந்தது. ஆபத்தில் இருந்தால் இப்போதே 112 அழைக்கவும். இல்லையெனில் மீண்டும் முயலுங்கள்.',
-  },
-  empty: {
-    en: 'Write a sentence or two first.',
-    hi: 'पहले एक-दो वाक्य लिखें।',
-    ta: 'முதலில் ஒன்றிரண்டு வாக்கியங்கள் எழுதுங்கள்.',
+    en: 'Let a language model help write the answer. Your text leaves this device for that, with phone numbers, emails and ID numbers masked first.',
+    hi: 'भाषा मॉडल को उत्तर लिखने दें। इसके लिए आपका पाठ डिवाइस से बाहर जाएगा, फोन नंबर, ईमेल और आईडी नंबर पहले छिपाकर।',
+    ta: 'பதிலை எழுத மொழி மாதிரியை அனுமதிக்கவும். அதற்காக உங்கள் உரை சாதனத்தை விட்டு வெளியேறும்; தொலைபேசி எண், மின்னஞ்சல், அடையாள எண்கள் முதலில் மறைக்கப்படும்.',
   },
   noModel: {
-    en: 'No language model is configured on this instance, so Saathi composes the answer from the corpus alone. Nothing you type leaves this server.',
-    hi: 'इस सर्वर पर कोई भाषा मॉडल सेट नहीं है, इसलिए साथी उत्तर केवल संग्रह से बनाता है। आपका लिखा कुछ भी बाहर नहीं जाता।',
-    ta: 'இந்த சேவையகத்தில் மொழி மாதிரி அமைக்கப்படவில்லை; எனவே சாதி தொகுப்பிலிருந்து மட்டுமே பதிலை உருவாக்கும். நீங்கள் எழுதுவது வெளியே செல்லாது.',
+    en: 'No language model is configured here, so the answer is composed from the verified corpus alone. Nothing you type leaves this server.',
+    hi: 'यहां कोई भाषा मॉडल सेट नहीं है, इसलिए उत्तर केवल सत्यापित संग्रह से बनता है। आपका लिखा कुछ भी बाहर नहीं जाता।',
+    ta: 'இங்கு மொழி மாதிரி அமைக்கப்படவில்லை; எனவே பதில் சரிபார்க்கப்பட்ட தொகுப்பிலிருந்து மட்டுமே உருவாகும். நீங்கள் எழுதுவது வெளியே செல்லாது.',
+  },
+  error: {
+    en: 'That did not go through. If you are in danger, call 112 now. Otherwise try once more.',
+    hi: 'यह पूरा नहीं हुआ। खतरे में हैं तो अभी 112 पर कॉल करें। वरना एक बार फिर कोशिश करें।',
+    ta: 'இது நிறைவடையவில்லை. ஆபத்தில் இருந்தால் இப்போதே 112 அழைக்கவும். இல்லையெனில் மீண்டும் முயலுங்கள்.',
+  },
+  empty: {
+    en: 'Write a sentence or two first — even “my landlord said no” is enough to start.',
+    hi: 'पहले एक-दो वाक्य लिखें — “मकान मालिक ने मना किया” भी शुरुआत के लिए काफी है।',
+    ta: 'முதலில் ஒன்றிரண்டு வாக்கியங்கள் எழுதுங்கள் — “வீட்டு உரிமையாளர் மறுத்தார்” போதும்.',
+  },
+  startOver: { en: 'Start over', hi: 'फिर से शुरू करें', ta: 'மீண்டும் தொடங்கு' },
+  hint: {
+    en: 'Ctrl + Enter sends it. Reports are not stored.',
+    hi: 'Ctrl + Enter से भेजें। लिखा हुआ सहेजा नहीं जाता।',
+    ta: 'Ctrl + Enter அனுப்பும். எழுதியது சேமிக்கப்படாது.',
   },
 } as const;
 
@@ -82,6 +94,7 @@ export function AskClient({ modelAvailable }: { modelAvailable: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rated, setRated] = useState<string | null>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
 
   async function submit() {
     if (text.trim().length < 3) {
@@ -124,22 +137,50 @@ export function AskClient({ modelAvailable }: { modelAvailable: boolean }) {
     }
   }
 
+  function reset() {
+    setAnswer(null);
+    setText('');
+    setError(null);
+    setRated(null);
+    field.current?.focus();
+  }
+
+  const nearLimit = text.length > MAX * 0.85;
+
   return (
     <div>
-      <div className="ask-form">
+      <form
+        className="ask-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
         <label className="sr-only" htmlFor="situation">
           Describe your situation
         </label>
         <textarea
+          ref={field}
           id="situation"
           value={text}
-          maxLength={2000}
+          maxLength={MAX}
           placeholder={pick(T.placeholder, lang)}
+          aria-describedby="situation-meta"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit();
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault();
+              void submit();
+            }
           }}
         />
+
+        <div className="ask-meter" id="situation-meta">
+          <span className={`count${nearLimit ? ' is-near' : ''}`} aria-live="off">
+            {text.length} / {MAX}
+          </span>
+          <span className="hint">{pick(T.hint, lang)}</span>
+        </div>
 
         <div className="ask-actions">
           <div className="lang-picker" role="radiogroup" aria-label="Answer language">
@@ -156,10 +197,17 @@ export function AskClient({ modelAvailable }: { modelAvailable: boolean }) {
               </label>
             ))}
           </div>
-          <button className="btn btn--primary" onClick={submit} disabled={busy}>
+          <button className="btn btn--primary" type="submit" disabled={busy}>
             {busy ? pick(T.working, lang) : pick(T.send, lang)}
           </button>
         </div>
+
+        {busy && (
+          <div className="work" role="status" aria-live="polite">
+            <span className="work-rule" />
+            <span className="work-text">{pick(T.working, lang)}</span>
+          </div>
+        )}
 
         <label className="consent">
           <input
@@ -168,22 +216,20 @@ export function AskClient({ modelAvailable }: { modelAvailable: boolean }) {
             disabled={!modelAvailable}
             onChange={(e) => setUseModel(e.target.checked)}
           />
-          <span>
-            {modelAvailable
-              ? pick(T.consent, lang)
-              : pick(T.noModel, lang)}
-          </span>
+          <span>{modelAvailable ? pick(T.consent, lang) : pick(T.noModel, lang)}</span>
         </label>
-      </div>
+      </form>
 
       <div className="chips">
         {EXAMPLES.map((ex) => (
           <button
             key={ex.label}
             className="chip"
+            type="button"
             onClick={() => {
               setText(ex.text);
               setLang(ex.lang);
+              field.current?.focus();
             }}
           >
             {ex.label}
@@ -192,12 +238,24 @@ export function AskClient({ modelAvailable }: { modelAvailable: boolean }) {
       </div>
 
       {error && (
-        <p className="notice" style={{ marginTop: '1rem', borderColor: 'var(--danger)' }}>
+        <p className="notice" style={{ marginTop: '1rem', borderColor: 'var(--stamp)' }}>
           {error}
         </p>
       )}
 
-      {answer && <AnswerView answer={answer} onRate={rate} rated={rated} />}
+      {answer && (
+        <>
+          <AnswerView answer={answer} onRate={rate} rated={rated} />
+          <div className="btn-row" style={{ marginTop: '0.4rem' }}>
+            <button className="btn btn--sm" type="button" onClick={reset}>
+              {pick(T.startOver, lang)}
+            </button>
+            <a className="btn btn--sm" href="/rights">
+              {lang === 'hi' ? 'स्थिति से पढ़ें' : lang === 'ta' ? 'நிலைமை வாரியாகப் படிக்க' : 'Read by situation instead'}
+            </a>
+          </div>
+        </>
+      )}
     </div>
   );
 }

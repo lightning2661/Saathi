@@ -14,7 +14,7 @@ export default function AskPage() {
   return (
     <div className="shell">
       <header className="page-head">
-        <div className="docket">one or two sentences · nothing stored · no account</div>
+        <div className="docket">One or two sentences. Nothing is stored, and there is no account.</div>
         <h1>Say what is happening.</h1>
         <p>
           One or two sentences is enough. Saathi reads it for danger first, then pulls only the
@@ -28,6 +28,16 @@ export default function AskPage() {
         </div>
 
         <aside className="stack">
+          <div className="panel panel--quiet">
+            <div className="section-label">What makes an answer precise</div>
+            <ul style={{ fontSize: '0.9rem', color: 'var(--ink-2)' }}>
+              <li>Your age, if you are under 18 — it changes who picks up the phone.</li>
+              <li>The city or state, because legal aid is organised by district.</li>
+              <li>Who did it: a landlord, an employer, a hospital, the police.</li>
+              <li>Whether anything is in writing. A message counts.</li>
+            </ul>
+          </div>
+
           <div className="panel panel--quiet">
             <div className="section-label">Before you type</div>
             <ul style={{ fontSize: '0.92rem', color: 'var(--ink-2)' }}>

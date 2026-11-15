@@ -13,7 +13,9 @@ export default function FaqPage() {
   return (
     <div className="shell">
       <header className="page-head">
-        <div className="docket">{FAQ.length} answers · edited by hand · no model writes these</div>
+        <div className="docket">
+          {FAQ.length} answers, edited by hand. No model writes these.
+        </div>
         <h1>Questions people actually ask.</h1>
         <p>
           Short answers, not essays. Where a specific provision backs the answer it is linked; where

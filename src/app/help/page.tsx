@@ -110,7 +110,7 @@ export default async function HelpPage() {
         <div className="btn-row" style={{ marginTop: '1.2rem' }}>
           {top.map((h) => (
             <a className="btn btn--sm" href={`tel:${h.number}`} key={h.id}>
-              {h.number} · {h.name.split('—')[0].trim()}
+              {h.number}, {h.name.split('—')[0].trim()}
             </a>
           ))}
         </div>

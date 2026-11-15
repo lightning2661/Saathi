@@ -83,7 +83,7 @@ export default async function HomePage() {
             <dl style={{ margin: 0 }}>
               <div className="sheet-row">
                 <dt>noticed</dt>
-                <dd>Under 18 · no safe place tonight</dd>
+                <dd>Under 18, and no safe place tonight</dd>
               </div>
               <div className="sheet-row">
                 <dt>do now</dt>
@@ -199,6 +199,20 @@ export default async function HomePage() {
                 count is shown, not assumed
               </dd>
             </div>
+
+            <figure className="inset">
+              <Image
+                src="/images/stamp.jpg"
+                alt="A rubber ink stamp pressed onto coarse paper"
+                width={1248}
+                height={832}
+                sizes="250px"
+              />
+              <figcaption>
+                Every provision carries the date it was last checked against India Code. Nothing is
+                cited without one.
+              </figcaption>
+            </figure>
           </Reveal>
 
           <Reveal delay={80}>

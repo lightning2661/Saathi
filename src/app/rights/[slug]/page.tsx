@@ -67,7 +67,8 @@ export default async function RightPage({ params }: Params) {
               <p>{p.summary}</p>
               <div className="cite-row">
                 <a className="cite" href={`/laws/${p.id}`}>
-                  {sectionLabel(p.section)} · {p.act_title.replace(/^The\s+/, '').slice(0, 30)} · {p.verified_on}
+                  {sectionLabel(p.section)}, {p.act_title.replace(/^The\s+/, '').slice(0, 30)},{' '}
+                  checked {p.verified_on}
                 </a>
                 {p.amended_by && <span className="badge">amended: {p.amended_by}</span>}
               </div>
