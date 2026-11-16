@@ -64,7 +64,7 @@ export const RIGHTS_TOPICS: Topic[] = [
       'டிரான்ஸ்/குயர் என்பதால் வேலை மறுப்பு, பணி நீக்கம் அல்லது துன்புறுத்தல்.',
     ],
     keywords: [
-      'job', 'fired', 'sacked', 'terminated', 'workplace', 'employer', 'boss', 'hr', 'salary', 'wages',
+      'job', 'fired', 'sacked', 'terminated', 'workplace', 'employer', 'boss', 'manager', 'supervisor', 'hr', 'salary', 'wages',
       'not hired', 'dismissed', 'resigned under pressure', 'sexual harassment', 'colleagues', 'contract',
       'naukri', 'नौकरी', 'निकाला', 'बॉस', 'वेतन', 'काम', 'परेशान', 'ठेका',
       'வேலை', 'பணி நீக்கம்', 'சம்பளம்', 'முதலாளி', 'துன்புறுத்தல்', 'ஒப்பந்தம்',

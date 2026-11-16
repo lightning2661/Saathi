@@ -1,4 +1,6 @@
 import type { Provision, RetrievedTopic, Topic } from './types';
+import { classify } from './local/classifier';
+import { LOCAL_MODEL } from './local/model';
 
 /**
  * Lexical retrieval, not embeddings: the corpus is small and the query never
@@ -43,6 +45,13 @@ export function retrieveTopics(text: string, topics: Topic[], limit = 3): Retrie
   const haystack = normalize(text);
   const tokens = new Set(tokenize(text));
 
+  // Trained on the corpus, local to this process. It covers the paraphrases the
+  // curated keyword lists miss; keyword evidence still has to agree, because
+  // both are summed rather than either being trusted alone.
+  const modelScores = new Map(
+    classify(LOCAL_MODEL, text, 6).map((s) => [s.slug, s.prob]),
+  );
+
   const scored = topics.map((topic) => {
     let score = 0;
     const matched: string[] = [];
@@ -59,6 +68,12 @@ export function retrieveTopics(text: string, topics: Topic[], limit = 3): Retrie
     );
     for (const token of tokens) {
       if (authored.has(token)) score += 0.35;
+    }
+
+    const learned = modelScores.get(topic.slug) ?? 0;
+    if (learned > 0) {
+      score += learned * 2.2;
+      matched.push(`model:${learned.toFixed(2)}`);
     }
 
     // Crisis topics win ties: a misroute toward information is worse than one toward help.
