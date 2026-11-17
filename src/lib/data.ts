@@ -3,18 +3,20 @@ import { seedCorpus } from './seed';
 import type { Lang, Topic } from './types';
 import { TOPICS } from './corpus/topics';
 
-let ready: Promise<Db> | null = null;
+let ready: Db | null = null;
 
-/** Seeds once per process; the seeder itself is version-guarded. */
+/**
+ * Seeds once per isolate; the seeder itself is version-guarded, so a request
+ * that arrives mid-seed simply waits for the winner. The resolved handle is
+ * cached rather than the promise: a promise kept across requests can never
+ * settle once the request that created it ends.
+ */
 export async function corpus(): Promise<Db> {
-  if (!ready) {
-    ready = (async () => {
-      const db = await ensureSchema();
-      await seedCorpus();
-      return db;
-    })();
-  }
-  return ready;
+  if (ready) return ready;
+  const db = await ensureSchema();
+  await seedCorpus();
+  ready = db;
+  return db;
 }
 
 export interface TopicRow {

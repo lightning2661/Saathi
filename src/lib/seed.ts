@@ -25,21 +25,44 @@ export async function seedCorpus(force = false): Promise<SeedResult> {
     return { seeded: false, version: CORPUS_VERSION, counts: await counts(db) };
   }
 
-  await db.exec('BEGIN');
-  try {
-    await db.exec(`
-      DELETE FROM topic_provisions;
-      DELETE FROM topic_cases;
-      DELETE FROM steps;
-      DELETE FROM unsure;
-      DELETE FROM helpline_topics;
-      DELETE FROM topics;
-      DELETE FROM helplines;
-      DELETE FROM cases;
-      DELETE FROM provisions;
-      DELETE FROM acts;
-    `);
+  // Cold starts can put several requests through here at once. Without a claim,
+  // one request deletes provisions while another is inserting topic rows that
+  // reference them, which D1 correctly rejects as a foreign key violation.
+  // The claim expires so a seed killed mid-flight can be retried.
+  const claim = await getMeta(db, 'seed_claim');
+  const held = claim ? Date.now() - Date.parse(claim) < 10 * 60 * 1000 : false;
+  if (held && !force) {
+    // Wait for the holder instead of seeding alongside it: two concurrent seeds
+    // delete each other's parent rows mid-insert, which D1 rejects as a foreign
+    // key violation. A stale claim (holder died) expires into this next step.
+    for (let attempt = 0; attempt < 25; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      const settled = await getMeta(db, 'corpus_version');
+      if (settled === CORPUS_VERSION) {
+        return { seeded: false, version: settled, counts: await counts(db) };
+      }
+      if (!(await getMeta(db, 'seed_claim'))) break;
+    }
+  }
+  await setMeta(db, 'seed_claim', new Date().toISOString());
 
+  // A request that finished while we were waiting makes this a no-op.
+  const nowDone = await getMeta(db, 'corpus_version');
+  if (nowDone === CORPUS_VERSION && !force) {
+    await db.run('DELETE FROM meta WHERE key = ?', ['seed_claim']);
+    return { seeded: false, version: nowDone, counts: await counts(db) };
+  }
+
+  // No SQL transaction here: D1 refuses BEGIN/COMMIT and forces its own atomic
+  // batch semantics. Deletes run children-first so foreign keys hold, and the
+  // corpus version is written last, so a partial seed simply reseeds next call.
+  const TABLES = [
+    'topic_provisions', 'topic_cases', 'steps', 'unsure', 'helpline_topics',
+    'topics', 'helplines', 'cases', 'provisions', 'acts',
+  ];
+  for (const table of TABLES) await db.run(`DELETE FROM ${table}`);
+
+  try {
     for (const a of ACTS) {
       await db.run(
         `INSERT INTO acts (id, short_title, long_title, number, year, jurisdiction, ministry, official_url, consolidated_as_on, source)
@@ -112,9 +135,13 @@ export async function seedCorpus(force = false): Promise<SeedResult> {
 
     await setMeta(db, 'corpus_version', CORPUS_VERSION);
     await setMeta(db, 'corpus_as_on', CORPUS_AS_ON);
-    await db.exec('COMMIT');
+    await db.run('DELETE FROM meta WHERE key = ?', ['seed_claim']);
   } catch (error) {
-    await db.exec('ROLLBACK');
+    // Losing a race is not a failure if the winner finished the job.
+    const settled = await getMeta(db, 'corpus_version');
+    if (settled === CORPUS_VERSION) {
+      return { seeded: false, version: settled, counts: await counts(db) };
+    }
     throw error;
   }
 
