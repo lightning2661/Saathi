@@ -284,7 +284,7 @@ export async function answerQuestion(db: Db, question: string, opts: AskOptions)
     droppedCitations: 0,
     rejectedClaims: [],
     note:
-      'Composed from verified provisions by the retrieval engine. No model was called and nothing you typed left this device.',
+      'Composed from verified provisions, with topics ranked by a model trained on this corpus and bundled inside the app. Nothing you typed left this device.',
   };
 
   let finalImmediate = immediate;
