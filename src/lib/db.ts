@@ -3,11 +3,17 @@ import { SCHEMA } from './schema';
 type Row = Record<string, unknown>;
 type Param = string | number | null;
 
+export interface Statement {
+  sql: string;
+  params?: Param[];
+}
+
 export interface Db {
   all<T = Row>(sql: string, params?: Param[]): Promise<T[]>;
   first<T = Row>(sql: string, params?: Param[]): Promise<T | null>;
   run(sql: string, params?: Param[]): Promise<void>;
   exec(sql: string): Promise<void>;
+  batch(statements: Statement[]): Promise<void>;
 }
 
 /** D1 binding injected by the Worker entry (env.DB). */
@@ -20,6 +26,7 @@ interface D1Like {
     };
   };
   exec(sql: string): Promise<unknown>;
+  batch(statements: unknown[]): Promise<unknown>;
 }
 
 /**
@@ -59,6 +66,19 @@ function d1Adapter(db: D1Like): Db {
     async exec(sql: string) {
       await db.exec(sql);
     },
+    // One round trip per chunk instead of one per row. D1 applies a batch
+    // atomically and counts each statement as a write, so this changes latency
+    // only, not semantics.
+    async batch(statements: Statement[]) {
+      if (!statements.length) return;
+      try {
+        await db.batch(statements.map((s) => db.prepare(s.sql).bind(...(s.params ?? []))));
+      } catch (error) {
+        const failed = statements.find((s) => (error as Error).message.includes(s.sql.slice(0, 20)));
+        const context = failed ? describe(failed.sql, failed.params ?? []) : `${statements.length} statements`;
+        throw new Error(`${(error as Error).message} <- ${context}`);
+      }
+    },
   };
 }
 
@@ -87,6 +107,17 @@ async function openLocal(): Promise<Db> {
     },
     async exec(sql: string) {
       raw.exec(sql);
+    },
+    async batch(statements: Statement[]) {
+      if (!statements.length) return;
+      raw.exec('BEGIN');
+      try {
+        for (const s of statements) raw.prepare(s.sql).run(...(s.params ?? []));
+        raw.exec('COMMIT');
+      } catch (error) {
+        raw.exec('ROLLBACK');
+        throw error;
+      }
     },
   };
 }

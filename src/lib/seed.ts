@@ -1,4 +1,4 @@
-import { ensureSchema, getMeta, setMeta, type Db } from './db';
+import { ensureSchema, getMeta, setMeta, type Db, type Statement } from './db';
 import { ACTS } from './corpus/acts';
 import { PROVISIONS } from './corpus/provisions';
 import { CASES } from './corpus/cases';
@@ -10,6 +10,30 @@ const LANGS: Lang[] = ['en', 'hi', 'ta'];
 
 const stepKind = (index: number, total: number): 'now' | 'next' | 'later' =>
   index === 0 ? 'now' : index === total - 1 ? 'later' : 'next';
+
+/**
+ * The corpus is ~700 rows. Issuing that as individual D1 statements means ~700
+ * network round trips inside one request, which is long enough for the request
+ * to be cut off mid-seed and leave the next one waiting on a stale claim.
+ * Collecting statements and sending them in chunks keeps it to a few calls.
+ */
+class Batcher {
+  private queue: Statement[] = [];
+
+  constructor(private readonly db: Db) {}
+
+  async add(sql: string, params: (string | number | null)[]) {
+    this.queue.push({ sql, params });
+    if (this.queue.length >= 50) await this.flush();
+  }
+
+  async flush() {
+    if (!this.queue.length) return;
+    const items = this.queue;
+    this.queue = [];
+    await this.db.batch(items);
+  }
+}
 
 export interface SeedResult {
   seeded: boolean;
@@ -61,10 +85,11 @@ export async function seedCorpus(force = false): Promise<SeedResult> {
     'topics', 'helplines', 'cases', 'provisions', 'acts',
   ];
   for (const table of TABLES) await db.run(`DELETE FROM ${table}`);
+  const insert = new Batcher(db);
 
   try {
     for (const a of ACTS) {
-      await db.run(
+      await insert.add(
         `INSERT INTO acts (id, short_title, long_title, number, year, jurisdiction, ministry, official_url, consolidated_as_on, source)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [a.id, a.shortTitle, a.longTitle, a.number, a.year, a.jurisdiction, a.ministry ?? null, a.officialUrl, a.consolidatedAsOn, a.source],
@@ -72,7 +97,7 @@ export async function seedCorpus(force = false): Promise<SeedResult> {
     }
 
     for (const p of PROVISIONS) {
-      await db.run(
+      await insert.add(
         `INSERT INTO provisions (id, act_id, section, heading, body, summary, tags, status, verified_on, source_url, in_force_from, amended_by, human_reviewed)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
@@ -84,7 +109,7 @@ export async function seedCorpus(force = false): Promise<SeedResult> {
     }
 
     for (const c of CASES) {
-      await db.run(
+      await insert.add(
         `INSERT INTO cases (id, name, citation, court, year, holding, relevance, source_url, verified_on)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [c.id, c.name, c.citation, c.court, c.year, c.holding, c.relevance, c.sourceUrl, c.verifiedOn],
@@ -92,7 +117,7 @@ export async function seedCorpus(force = false): Promise<SeedResult> {
     }
 
     for (const h of HELPLINES) {
-      await db.run(
+      await insert.add(
         `INSERT INTO helplines (id, name_en, name_hi, name_ta, number, alt_number, what, hours, langs, source_url, verified_on, priority)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [h.id, h.name.en, h.name.hi, h.name.ta, h.number, h.altNumber ?? null, h.what, h.hours, h.langs.join(','), h.sourceUrl, h.verifiedOn, h.priority],
@@ -100,39 +125,40 @@ export async function seedCorpus(force = false): Promise<SeedResult> {
     }
 
     for (const t of TOPICS) {
-      await db.run(
+      await insert.add(
         `INSERT INTO topics (slug, title_en, title_hi, title_ta, summary_en, summary_hi, summary_ta, keywords, urgency)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [t.slug, t.title.en, t.title.hi, t.title.ta, t.summary.en, t.summary.hi, t.summary.ta, t.keywords.join('|'), t.urgency],
       );
 
       for (const pid of t.provisionIds) {
-        await db.run('INSERT INTO topic_provisions (topic_slug, provision_id, weight) VALUES (?, ?, 1)', [t.slug, pid]);
+        await insert.add('INSERT INTO topic_provisions (topic_slug, provision_id, weight) VALUES (?, ?, 1)', [t.slug, pid]);
       }
       for (const cid of t.caseIds) {
-        await db.run('INSERT INTO topic_cases (topic_slug, case_id) VALUES (?, ?)', [t.slug, cid]);
+        await insert.add('INSERT INTO topic_cases (topic_slug, case_id) VALUES (?, ?)', [t.slug, cid]);
       }
       for (const hid of t.helplineIds) {
-        await db.run('INSERT INTO helpline_topics (helpline_id, topic_slug) VALUES (?, ?)', [hid, t.slug]);
+        await insert.add('INSERT INTO helpline_topics (helpline_id, topic_slug) VALUES (?, ?)', [hid, t.slug]);
       }
 
       for (const lang of LANGS) {
         const steps = t.steps[lang];
         for (let i = 0; i < steps.length; i += 1) {
-          await db.run(
+          await insert.add(
             'INSERT INTO steps (topic_slug, lang, ordinal, kind, text) VALUES (?, ?, ?, ?, ?)',
             [t.slug, lang, i + 1, stepKind(i, steps.length), steps[i]],
           );
         }
         const caveats = t.unsure[lang];
         for (let i = 0; i < caveats.length; i += 1) {
-          await db.run('INSERT INTO unsure (topic_slug, lang, ordinal, text) VALUES (?, ?, ?, ?)', [
+          await insert.add('INSERT INTO unsure (topic_slug, lang, ordinal, text) VALUES (?, ?, ?, ?)', [
             t.slug, lang, i + 1, caveats[i],
           ]);
         }
       }
     }
 
+    await insert.flush();
     await setMeta(db, 'corpus_version', CORPUS_VERSION);
     await setMeta(db, 'corpus_as_on', CORPUS_AS_ON);
     await db.run('DELETE FROM meta WHERE key = ?', ['seed_claim']);
