@@ -1,6 +1,8 @@
 import type { Provision, RetrievedTopic, Topic } from './types';
 import { classify } from './local/classifier';
 import { LOCAL_MODEL } from './local/model';
+import { stem, stems } from './local/features';
+import { EXTRA_KEYWORDS } from './corpus/keywords-extra';
 
 /**
  * Lexical retrieval, not embeddings: the corpus is small and the query never
@@ -25,13 +27,25 @@ export function tokenize(input: string): string[] {
     .filter((t) => t.length > 1 && !STOP.has(t));
 }
 
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
+/**
+ * Phrase match on stems, so a keyword "attack" also catches "attacked" and
+ * "attacks", and "landlord" catches "landlords". Indic scripts are matched as
+ * plain substrings because they are not inflected the same way and stemming
+ * would only lose information.
+ */
 function hasTerm(haystack: string, term: string): boolean {
   const t = normalize(term);
   if (!t) return false;
   if (/^[a-z0-9 ]+$/.test(t)) {
-    return new RegExp(`(^|[^a-z0-9])${escape(t)}([^a-z0-9]|$)`, 'i').test(haystack);
+    const want = t.split(' ').map(stem);
+    const have = haystack.split(' ').map(stem);
+    outer: for (let i = 0; i + want.length <= have.length; i += 1) {
+      for (let j = 0; j < want.length; j += 1) {
+        if (have[i + j] !== want[j]) continue outer;
+      }
+      return true;
+    }
+    return false;
   }
   return haystack.includes(t);
 }
@@ -41,9 +55,25 @@ function hasTerm(haystack: string, term: string): boolean {
  * title/summary. Keyword evidence dominates so a single strong colloquialism
  * ("ghar se nikal diya") outranks incidental overlap.
  */
+/**
+ * How many of the question's content words the class has actually seen. A single
+ * shared word ("tired", "phone") is not enough evidence, and naive Bayes will
+ * happily call that certain because the other classes never saw it.
+ */
+function lexicalSupport(slug: string, questionStems: string[]): number {
+  const weights = LOCAL_MODEL.classes[slug]?.weights;
+  if (!weights) return 0;
+  let seen = 0;
+  for (const t of new Set(questionStems)) {
+    if (weights[`w:${t}`] !== undefined) seen += 1;
+  }
+  return seen;
+}
+
 export function retrieveTopics(text: string, topics: Topic[], limit = 3): RetrievedTopic[] {
   const haystack = normalize(text);
   const tokens = new Set(tokenize(text));
+  const questionStems = stems(text);
 
   // Trained on the corpus, local to this process. It covers the paraphrases the
   // curated keyword lists miss; keyword evidence still has to agree, because
@@ -56,7 +86,7 @@ export function retrieveTopics(text: string, topics: Topic[], limit = 3): Retrie
     let score = 0;
     const matched: string[] = [];
 
-    for (const keyword of topic.keywords) {
+    for (const keyword of [...topic.keywords, ...(EXTRA_KEYWORDS[topic.slug] ?? [])]) {
       if (hasTerm(haystack, keyword)) {
         score += 1 + Math.min(1.5, normalize(keyword).split(' ').length * 0.4);
         matched.push(keyword);
@@ -71,7 +101,13 @@ export function retrieveTopics(text: string, topics: Topic[], limit = 3): Retrie
     }
 
     const learned = modelScores.get(topic.slug) ?? 0;
-    if (learned > 0) {
+    // Model evidence is admitted only when the question shares at least two
+    // content words with the topic, and its weight grows with how many words
+    // the topic actually recognises. Without this, two incidental words let a
+    // very confident naive Bayes route "my phone battery is dead" to a
+    // children's helpline.
+    const support = lexicalSupport(topic.slug, questionStems);
+    if (learned > 0 && (matched.length > 0 || support >= 2)) {
       score += learned * 2.2;
       matched.push(`model:${learned.toFixed(2)}`);
     }
@@ -82,10 +118,15 @@ export function retrieveTopics(text: string, topics: Topic[], limit = 3): Retrie
     return { topic, score: Number(score.toFixed(3)), matched };
   });
 
-  return scored
+  const ranked = scored
     .filter((s) => s.score > 0.3)
-    .sort((a, b) => b.score - a.score || b.topic.urgency - a.topic.urgency)
-    .slice(0, limit);
+    .sort((a, b) => b.score - a.score || b.topic.urgency - a.topic.urgency);
+
+  // A weak second topic adds provisions that have nothing to do with the
+  // question ("fake account" is online abuse, not a bank refusal). Only keep a
+  // runner-up that carries a real share of the winner's evidence.
+  const floor = (ranked[0]?.score ?? 0) * 0.35;
+  return ranked.filter((s, i) => i === 0 || s.score >= floor).slice(0, limit);
 }
 
 /** Union of the top topics' provisions, first topic first, de-duplicated. */

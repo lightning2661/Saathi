@@ -1,8 +1,8 @@
 /**
  * Trains the local topic model from the corpus and writes src/lib/local/model.json.
  *
- * No GPU, no external weights, no network: 21 playbooks, word + character
- * trigram features, multinomial naive Bayes. Runs in milliseconds and the
+ * No GPU, no external weights, no network: 21 playbooks, stemmed word features,
+ * word bigrams, multinomial naive Bayes. Runs in a couple of seconds and the
  * artefact stays small enough to ship inside the Worker.
  *
  *   npm run train:local
@@ -10,18 +10,30 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { TOPICS } from '../src/lib/corpus/topics';
-import { features, tokens } from '../src/lib/local/features';
+import { EXTRA_KEYWORDS } from '../src/lib/corpus/keywords-extra';
+import { PARAPHRASES } from '../src/lib/local/paraphrases';
+import { EVAL_CASES } from '../src/lib/local/eval-cases';
+import { features } from '../src/lib/local/features';
 import type { LocalModel } from '../src/lib/local/types';
 
-const ALPHA = 0.4; // Laplace smoothing; small because each class has few docs
+const ALPHA = 0.4; // Laplace smoothing; small because each class has few documents
 const OUT = 'src/lib/local/model.json';
 
-/** Training documents per topic, repeated where the field is the strongest signal. */
+/**
+ * Training documents per topic. The keyword list is repeated because it is the
+ * editorially curated signal; the paraphrases carry the volume and the casual
+ * register; the title and summary tie the class back to the playbook text.
+ */
 function documentsFor(topic: (typeof TOPICS)[number]): string[] {
   return [
     topic.keywords.join(' '),
     topic.keywords.join(' '),
     topic.keywords.join(' '),
+    ...topic.keywords,
+    ...topic.keywords,
+    ...(EXTRA_KEYWORDS[topic.slug] ?? []),
+    ...(EXTRA_KEYWORDS[topic.slug] ?? []),
+    ...(PARAPHRASES[topic.slug] ?? []),
     topic.title.en,
     topic.title.hi,
     topic.title.ta,
@@ -31,39 +43,6 @@ function documentsFor(topic: (typeof TOPICS)[number]): string[] {
     topic.summary.ta,
   ];
 }
-
-/**
- * Held-out questions written by hand, not copied from corpus wording, and
- * deliberately including Hinglish and Tamil so the reported accuracy is not
- * flattering itself.
- */
-const EVAL: { text: string; expected: string }[] = [
-  { text: 'My landlord says he will not rent to a hijra.', expected: 'housing' },
-  { text: 'The school principal asked me to leave because of my gender identity.', expected: 'school' },
-  { text: 'I was fired the day after I told my manager.', expected: 'workplace' },
-  { text: 'The police at the thana refused to write my complaint down.', expected: 'police' },
-  { text: 'My father beat me and I am fifteen.', expected: 'violence' },
-  { text: 'I have no place to sleep tonight and I am at the station.', expected: 'shelter' },
-  { text: 'A man takes all my money and makes me beg.', expected: 'forced-begging' },
-  { text: 'I want to end my life, there is no reason to live.', expected: 'mental-health' },
-  { text: 'The hospital refused to admit me for surgery.', expected: 'healthcare' },
-  { text: 'How do I apply for a transgender certificate from the district magistrate?', expected: 'identity-docs' },
-  { text: 'Someone leaked my private pictures on instagram.', expected: 'online-abuse' },
-  { text: 'My neighbour told the whole building that I am trans.', expected: 'outing' },
-  { text: 'The bank refused to open my account after seeing my ID.', expected: 'banking' },
-  { text: 'A hotel refused to give me a room at check-in.', expected: 'travel-id' },
-  { text: 'I was held at the police station overnight without being told why.', expected: 'detention' },
-  { text: 'We want to adopt a child but the agency said no.', expected: 'adoption' },
-  { text: 'A shopkeeper told me to get out of his restaurant.', expected: 'public-place' },
-  { text: 'I am hiv positive and the clinic told me to go elsewhere.', expected: 'hiv-status' },
-  { text: 'My parents found out and threw me out of the house.', expected: 'thrown-out' },
-  { text: 'I am 16 and living alone, I have nobody.', expected: 'minor-alone' },
-  { text: 'We are two women in love and her family is threatening us.', expected: 'couple' },
-  { text: 'मेरे मकान मालिक ने किराए पर नहीं लिया।', expected: 'housing' },
-  { text: 'कंपनी ने मुझे नौकरी से निकाल दिया।', expected: 'workplace' },
-  { text: 'மருத்துவமனை என்னை ஏற்கவில்லை.', expected: 'healthcare' },
-  { text: 'என்னை ஒருவர் பிச்சை எடுக்கக் கட்டாயப்படுத்துகிறார்.', expected: 'forced-begging' },
-];
 
 function train() {
   const slugs = TOPICS.map((t) => t.slug);
@@ -99,7 +78,7 @@ function train() {
 
   // True multinomial naive Bayes: every feature seen in a class keeps its
   // log P(feature | class). Features unseen in a class fall to `bias`, which the
-  // classifier applies per token, so no class is advantaged by keeping more
+  // classifier applies per feature, so no class is advantaged by keeping more
   // entries in its table.
   const classes: LocalModel['classes'] = {};
   for (const slug of slugs) {
@@ -113,35 +92,40 @@ function train() {
   }
 
   const model: LocalModel = {
-    version: 'slm-1',
+    version: 'slm-2',
     trainedAt: new Date().toISOString(),
     docs,
     vocab: V,
     classes,
-    metrics: { accuracy: 0, cases: 0, misses: [] },
+    metrics: { accuracy: 0, top3Accuracy: 0, cases: 0, misses: [] },
   };
 
   const misses: LocalModel['metrics']['misses'] = [];
   let right = 0;
-  for (const item of EVAL) {
-    const got = rank(model, item.text)[0] ?? 'none';
-    if (got === item.expected) right += 1;
-    else misses.push({ text: item.text, expected: item.expected, got });
+  let rightTop3 = 0;
+  for (const item of EVAL_CASES) {
+    const ranked = rank(model, item.text);
+    if (ranked[0] === item.expected) right += 1;
+    else misses.push({ text: item.text, expected: item.expected, got: ranked[0] ?? 'none' });
+    if (ranked.slice(0, 3).includes(item.expected)) rightTop3 += 1;
   }
   model.metrics = {
-    accuracy: Number((right / EVAL.length).toFixed(3)),
-    cases: EVAL.length,
+    accuracy: Number((right / EVAL_CASES.length).toFixed(3)),
+    top3Accuracy: Number((rightTop3 / EVAL_CASES.length).toFixed(3)),
+    cases: EVAL_CASES.length,
     misses,
   };
 
   mkdirSync(dirname(OUT), { recursive: true });
   writeFileSync(OUT, `${JSON.stringify(model)}\n`);
 
+  const pct = (n: number) => `${((100 * n) / EVAL_CASES.length).toFixed(1)}%`;
   console.log(`documents      ${docs}`);
   console.log(`features       ${V}`);
   console.log(`topics         ${C}`);
-  console.log(`eval accuracy  ${right}/${EVAL.length} (${((100 * right) / EVAL.length).toFixed(1)}%)`);
-  for (const m of misses) console.log(`  miss: ${m.expected} <- "${m.text.slice(0, 50)}" (got ${m.got})`);
+  console.log(`eval top-1     ${right}/${EVAL_CASES.length} (${pct(right)})`);
+  console.log(`eval top-3     ${rightTop3}/${EVAL_CASES.length} (${pct(rightTop3)})`);
+  for (const m of misses) console.log(`  miss: ${m.expected} <- "${m.text.slice(0, 60)}" (got ${m.got})`);
   console.log(`written        ${OUT}`);
 }
 
@@ -161,5 +145,4 @@ function rank(model: LocalModel, text: string): string[] {
     .map((r) => r.slug);
 }
 
-void tokens;
 train();

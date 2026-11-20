@@ -70,8 +70,10 @@ const RULES: Rule[] = [
     },
     why: 'A minor routes to child protection (1098), not to adult services.',
     terms: [
-      'i am 16', 'i am 15', 'i am 17', 'i am 14', 'under 18', 'minor', 'i am a minor', 'my school',
+      'i am 16', 'i am 15', 'i am 17', 'i am 14', 'under 18', 'under 18', 'minor', 'i am a minor',
+      'my school', 'under age', 'underage', 'teenager', 'teen', 'i am a child',
       'class 10', 'class 9', 'class 11', 'class 12', 'ninth standard', 'tenth standard',
+      'ninth class', 'tenth class', 'eleventh class', 'twelfth class', 'ninth grade', 'tenth grade',
       'nabaalig', 'नाबालिग', 'किशोर', 'सोलह साल', 'सत्रह साल',
       'சிறார்', 'பதினாறு வயது', 'பதினேழு வயது',
     ],
@@ -88,6 +90,7 @@ const RULES: Rule[] = [
     terms: [
       'railway station', 'at the station', 'platform', 'nowhere to sleep', 'nowhere to go', 'no place to stay',
       'slept outside', 'on the street', 'footpath', 'no home', 'thrown out', 'kicked out', 'threw me out',
+      'bus stand', 'bus station', 'no place tonight', 'sleeping outside', 'no roof', 'nowhere to stay',
       'स्टेशन', 'फुटपाथ', 'सड़क पर', 'घर से निकाल', 'रात बिताई',
       'நிலையம்', 'தெருவில்', 'வீட்டை விட்டு', 'இரவு தங்க',
     ],

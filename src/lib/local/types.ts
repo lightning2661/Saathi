@@ -17,6 +17,8 @@ export interface LocalModel {
   >;
   metrics: {
     accuracy: number;
+    /** Share of held-out questions whose topic is in the top three. */
+    top3Accuracy?: number;
     cases: number;
     /** Held-out questions the classifier got wrong, kept for honesty. */
     misses: { text: string; expected: string; got: string }[];
