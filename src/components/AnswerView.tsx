@@ -3,6 +3,7 @@
 import { useState, type CSSProperties } from 'react';
 import type { Answer } from '@/lib/types';
 import { actShort, sectionLabel } from '@/lib/format';
+import { NearestCare } from './NearestCare';
 
 const SECTION_TITLE: Record<string, string> = {
   immediate: 'Do this now',
@@ -202,6 +203,8 @@ export function AnswerView({ answer, onRate, rated }: Props) {
           ))}
         </section>
       )}
+
+      <NearestCare lang={l} />
 
       {answer.unsure.length > 0 && (
         <section className="answer-section">
